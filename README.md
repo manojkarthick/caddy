@@ -1,7 +1,9 @@
-# Caddy + Porkbun
+# Caddy + Porkbun + Layer 4
 
-Add [DNS verification capabilities](https://caddy.community/t/how-to-use-dns-provider-modules-in-caddy-2/8148) to Caddy running in a container.
-Reference [blog post](https://major.io/p/caddy-porkbun/) about how to use this container with Porkbun.
+Custom Caddy container image built with:
+
+- [`caddy-dns/porkbun`](https://github.com/caddy-dns/porkbun) for [DNS verification capabilities](https://caddy.community/t/how-to-use-dns-provider-modules-in-caddy-2/8148) (see also this [blog post](https://major.io/p/caddy-porkbun/) on using Caddy with Porkbun)
+- [`mholt/caddy-l4`](https://github.com/mholt/caddy-l4) for Layer 4 TCP/UDP proxying
 
 ## Container vulnerability scanning
 
@@ -9,9 +11,11 @@ GitHub Actions runs Trivy against the final image, covering OS packages and
 compiled Go dependencies. Pull requests scan the local build without publishing;
 published builds are scanned by their immutable registry digest.
 
-Pull requests also check the custom binary's version, Porkbun module registration,
-and a Porkbun DNS-challenge configuration using dummy credentials. This does not
-issue a certificate or contact Porkbun; live DNS validation needs real credentials.
+Pull requests also check the custom binary's version, Porkbun and Layer 4 module
+registration (`dns.providers.porkbun`, `layer4`, `layer4.handlers.proxy`), and a
+Caddyfile containing both a Layer 4 TCP proxy block and a Porkbun DNS-challenge
+configuration using dummy credentials. This does not issue a certificate, contact
+Porkbun, or bind listening sockets; live DNS validation needs real credentials.
 
 The **Scan published container** workflow also rescans the published `:main` image
 every Monday at 15:29 UTC, resolving its digest first, so newly disclosed
