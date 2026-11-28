@@ -8,6 +8,7 @@ on:
 permissions:
   contents: read
   packages: read
+  security-events: write
 
 jobs:
   scan:
@@ -32,11 +33,36 @@ jobs:
           digest=$(docker buildx imagetools inspect "$IMAGE" --format '{{.Manifest.Digest}}')
           echo "ref=${IMAGE%:main}@$digest" >> "$GITHUB_OUTPUT"
 
+      # Unfixed vulnerabilities are skipped because there is nothing to act on.
       - name: Scan published image with Trivy
         uses: aquasecurity/trivy-action@ed142fd0673e97e23eac54620cfb913e5ce36c25 # v0.36.0
         with:
           version: v0.76.1
           image-ref: ${{ steps.image.outputs.ref }}
           scanners: vuln
-          format: table
+          ignore-unfixed: true
+          format: json
+          output: trivy-results.json
           exit-code: '0'
+
+      # Scan once, then render JSON as SARIF for code scanning and a table for the run summary.
+      - name: Render Trivy reports
+        run: |
+          trivy convert --format sarif --output trivy-results.sarif trivy-results.json
+          {
+            echo '## Trivy: fixable vulnerabilities'
+            echo '```'
+            trivy convert --format table trivy-results.json
+            echo '```'
+          } >> "$GITHUB_STEP_SUMMARY"
+
+      # Shares a category with the release scan so both update the same alerts.
+      - name: Upload Trivy results to code scanning
+        uses: github/codeql-action/upload-sarif@33d7b85da1a04171e211befe2c739303b9a4c066 # v4.39.3
+        with:
+          sarif_file: trivy-results.sarif
+          category: trivy-container-image
+
+      # A failed scheduled run is what triggers GitHub's email notification.
+      - name: Fail on fixable HIGH or CRITICAL vulnerabilities
+        run: trivy convert --quiet --severity HIGH,CRITICAL --exit-code 1 --format table trivy-results.json
