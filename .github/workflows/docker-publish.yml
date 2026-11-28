@@ -85,8 +85,21 @@ jobs:
           docker load --input "$IMAGE_ARCHIVE"
           image=$(printf '%s\n' "$TAGS" | head -n 1)
           docker run --rm "$image" caddy version
-          docker run --rm "$image" caddy list-modules | grep -Fx 'dns.providers.porkbun'
+          modules=$(docker run --rm "$image" caddy list-modules)
+          printf '%s\n' "$modules" | grep -Fx 'dns.providers.porkbun'
+          printf '%s\n' "$modules" | grep -Fx 'layer4'
+          printf '%s\n' "$modules" | grep -Fx 'layer4.handlers.proxy'
           docker run --rm -i "$image" caddy validate --config - --adapter caddyfile <<'EOF'
+          {
+            layer4 {
+              tcp/:222 {
+                route {
+                  proxy tcp/127.0.0.1:22
+                }
+              }
+            }
+          }
+
           example.com {
             tls {
               dns porkbun {
